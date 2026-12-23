@@ -272,12 +272,13 @@ details.panel[open]>summary::before{content:"▾"}
     <div id="erroresV"></div>
     <div class="tiles" id="tilesV"></div>
     <div class="panel">
-      <div class="row" style="justify-content:space-between"><h2>Vidrio a comprar</h2><span class="row"><button class="primary" id="guardarHojaV">Guardar en mi hoja de Google</button><button id="imprimirV">Imprimir</button></span></div>
+      <div class="row" style="justify-content:space-between"><h2>Vidrio a comprar</h2><span class="row"><button id="irTipV">Cambiar tamaño y grosor de hojas</button><button class="primary" id="guardarHojaV">Guardar en mi hoja de Google</button><button id="imprimirV">Imprimir</button></span></div>
       <span class="row"><span class="note" id="hojaMsgV" role="status" hidden></span><a class="hoja-link" id="linkHoja3" href="#" target="_blank" rel="noopener" hidden>Ver en la hoja ↗</a></span>
       <div class="tablewrap"><table>
         <thead><tr><th>Vidrio</th><th class="num">Hoja (cm)</th><th class="num">Piezas</th><th class="num">m² de piezas</th><th class="num">Retazos del taller</th><th class="num">Hojas a comprar</th><th class="num">Costo</th></tr></thead>
         <tbody id="tbCompraV"></tbody>
       </table></div>
+      <p class="hint no-print">El nombre del vidrio lleva su grosor (por ejemplo «Claro 6 mm»). Para cambiar el grosor o la medida de la hoja usa <b>Cambiar tamaño y grosor de hojas</b>.</p>
     </div>
     <div class="panel">
       <h2>Despiece de vidrio</h2>
@@ -1067,6 +1068,7 @@ $('#tbTipV').addEventListener('change',e=>{if(e.target.dataset.k!=='nombre')retu
   D.obras.forEach(o=>{let ch=false;o.ventanas.forEach(v=>{if(v.vidrio===viejo){v.vidrio=nuevo;ch=true}});if(ch)guardarObra(o)});
   let cv=false;D.vid.retazos.concat(D.vid.piezas).forEach(x=>{if(x.vidrio===viejo){x.vidrio=nuevo;cv=true}});if(cv)guardarVid();
   e.target.defaultValue=nuevo;nombreVidAnt=nuevo;renderObras();renderVidrio()});
+$('#irTipV').onclick=()=>{const d=$('#detTipV');d.open=true;d.scrollIntoView?.({behavior:'smooth',block:'start'});setTimeout(()=>{const e=document.getElementById('tvn0');if(e)e.focus()},400)};
 $('#addTipV').onclick=()=>{D.config.vidrio.tipos.push({nombre:'Vidrio nuevo',w:180,h:260,precio:0,girar:true});guardarCfg();renderVidrio()};
 $('#addRetV').onclick=()=>{D.vid.retazos.push({vidrio:D.config.vidrio.tipos[0]?.nombre||'',w:60,h:60,cant:1,nota:''});guardarVid();renderVidrio()};
 $('#addPzV').onclick=()=>{const a=D.vid.piezas[D.vid.piezas.length-1];D.vid.piezas.push({para:a?.para||'',vidrio:a?.vidrio||D.config.vidrio.tipos[0]?.nombre||'',w:50,h:50,cant:1,fecha:hoy(),estado:'pendiente'});guardarVid();renderVidrio();const el=document.getElementById('pvp'+(D.vid.piezas.length-1));if(el)el.select()};

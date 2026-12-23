@@ -111,13 +111,34 @@ textarea{font-family:var(--mono);font-size:.8rem;min-height:120px}
 .empty{padding:30px;text-align:center;color:var(--muted)}
 @media (max-width:760px){.obras-layout{grid-template-columns:1fr}.bar{grid-template-columns:1fr;gap:3px}h1{font-size:1.9rem}}
 .print-head{display:none}
+details.panel>summary{cursor:pointer;list-style:none;display:flex;align-items:baseline;gap:8px}
+details.panel>summary::before{content:"▸";color:var(--accent);font-weight:700}
+details.panel[open]>summary::before{content:"▾"}
+.hojas-v{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px}
+.hoja-v{display:flex;flex-direction:column;gap:6px;min-width:0;break-inside:avoid}
+.hoja-v h4{font-family:var(--display);font-size:1.2rem;margin:0}
+.hoja-v h4 small{font-family:var(--body);font-size:.82rem;color:var(--muted);font-weight:400;margin-left:6px}
+.hoja-v svg{width:100%;height:auto;max-height:520px;display:block}
+.hoja-v .lista{font-size:.82rem;color:var(--muted);font-family:var(--mono)}
+.sv-hoja{fill:var(--line);stroke:var(--fg);stroke-width:.6}
+.sv-pz{fill:var(--inv-soft);stroke:var(--inv);stroke-width:.5}
+.sv-util{fill:var(--ok-soft);stroke:var(--ok);stroke-width:.4;stroke-dasharray:2 1.5}
+.sv-t{fill:var(--fg);font-family:var(--mono)}
+.sv-t2{fill:var(--muted);font-family:var(--body)}
+.sv-tu{fill:var(--ok);font-family:var(--mono)}
+.sv-cota{fill:var(--muted);font-family:var(--mono)}
+.chip.vid{background:var(--inv-soft);color:var(--inv)}
 @media print{
   @page{size:letter;margin:12mm}
   *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   :root{--bg:#fff;--panel:#fff;--fg:#111;--muted:#555;--line:#ccc;color-scheme:light}
   body{padding:0;font-size:11pt;background:#fff}
-  .ruler,.top .row,nav.tabs,#login,[data-view]:not([data-view="resultado"]),#errores:empty,button,.note,.hoja-link,#confirmBox{display:none!important}
+  .ruler,.top .row,nav.tabs,#login,[data-view]:not([data-view="resultado"]),#errores:empty,#erroresV:empty,button,.note,.hoja-link,#confirmBox{display:none!important}
   [data-view="resultado"]{display:flex!important}
+  body.pv [data-view="resultado"]{display:none!important}
+  body.pv [data-view="vidrio"]{display:flex!important}
+  .hojas-v{grid-template-columns:repeat(2,1fr)}
+  .hoja-v svg{max-height:none}
   .no-print,header{display:none!important}
   .print-head{display:block;font-size:10pt;color:#333;border-bottom:2px solid #8a5a1c;padding-bottom:6px}
   .panel{border:0;padding:0;break-inside:auto}
@@ -165,6 +186,7 @@ textarea{font-family:var(--mono);font-size:.8rem;min-height:120px}
     <button class="tab" role="tab" data-v="pendientes">2 · Cortes pendientes</button>
     <button class="tab" role="tab" data-v="inventario">3 · Material del taller</button>
     <button class="tab" role="tab" data-v="resultado">4 · Compra y cortes</button>
+    <button class="tab" role="tab" data-v="vidrio">5 · Cortes de vidrio</button>
     <button class="tab" role="tab" data-v="formulas">Perfiles y fórmulas</button>
   </nav>
 
@@ -240,6 +262,76 @@ textarea{font-family:var(--mono);font-size:.8rem;min-height:120px}
   </section>
 
   <!-- FORMULAS -->
+  <section data-view="vidrio" hidden style="display:flex;flex-direction:column;gap:16px">
+    <div class="print-head" id="printHeadV"></div>
+    <div class="panel no-print">
+      <h2>Vidrios a calcular</h2>
+      <p class="hint">El vidrio de cada ventana sale de su tipo (Perfiles y fórmulas) y del vidrio que le elegiste en la obra. Marca qué calcular: varias obras juntas aprovechan mejor cada hoja.</p>
+      <div class="sel-obras" id="selObrasV"></div>
+    </div>
+    <div id="erroresV"></div>
+    <div class="tiles" id="tilesV"></div>
+    <div class="panel">
+      <div class="row" style="justify-content:space-between"><h2>Vidrio a comprar</h2><span class="row"><button class="primary" id="guardarHojaV">Guardar en mi hoja de Google</button><button id="imprimirV">Imprimir</button></span></div>
+      <span class="row"><span class="note" id="hojaMsgV" role="status" hidden></span><a class="hoja-link" id="linkHoja3" href="#" target="_blank" rel="noopener" hidden>Ver en la hoja ↗</a></span>
+      <div class="tablewrap"><table>
+        <thead><tr><th>Vidrio</th><th class="num">Hoja (cm)</th><th class="num">Piezas</th><th class="num">m² de piezas</th><th class="num">Retazos del taller</th><th class="num">Hojas a comprar</th><th class="num">Costo</th></tr></thead>
+        <tbody id="tbCompraV"></tbody>
+      </table></div>
+    </div>
+    <div class="panel">
+      <h2>Despiece de vidrio</h2>
+      <div class="tablewrap"><table>
+        <thead><tr><th>Obra</th><th>Ventana</th><th>Pieza</th><th>Vidrio</th><th class="num">Ancho (cm)</th><th class="num">Alto (cm)</th><th class="num">Piezas</th></tr></thead>
+        <tbody id="tbDespV"></tbody>
+      </table></div>
+    </div>
+    <div class="panel">
+      <div class="row" style="justify-content:space-between"><h2>Plan de cortes de vidrio</h2>
+        <div class="legend"><span><i style="background:var(--inv-soft);border:1px solid var(--inv)"></i>Pieza</span><span><i style="background:var(--ok-soft);border:1px solid var(--ok)"></i>Retazo útil</span><span><i style="background:var(--line)"></i>Desperdicio</span></div></div>
+      <p class="hint">Cada dibujo es una hoja o retazo, a escala, con medidas en cm. Corta primero de lado a lado de la hoja y luego cada franja.</p>
+      <div id="planV" class="hojas-v"></div>
+    </div>
+    <div class="panel no-print">
+      <h3>Después de cortar el vidrio</h3>
+      <p class="hint">Marca estos vidrios como cortados: los retazos del taller que se usaron salen del inventario y los retazos útiles que sobren entran a él.</p>
+      <div class="row"><button id="aplicarV">Marcar vidrio como cortado y actualizar retazos</button>
+        <span id="confirmBoxV" hidden class="row"><span id="confirmTxtV"></span><button class="primary" id="aplicarSiV">Sí, actualizar</button><button id="aplicarNoV">Cancelar</button></span></div>
+    </div>
+    <details class="panel no-print" id="detPzV">
+      <summary><h3 style="display:inline">Piezas sueltas de vidrio</h3> <small id="cntPzV" style="color:var(--muted)"></small></summary>
+      <p class="hint">Vidrios que no salen de una ventana del sistema: una reposición, un espejo, un vidrio roto. Entran al cálculo junto con las obras.</p>
+      <div class="tablewrap"><table>
+        <thead><tr><th>Para</th><th>Vidrio</th><th class="num">Ancho (cm)</th><th class="num">Alto (cm)</th><th class="num">Cant.</th><th>Estado</th><th></th></tr></thead>
+        <tbody id="tbPzV"></tbody>
+      </table></div>
+      <div class="row"><button id="addPzV">+ Agregar pieza de vidrio</button></div>
+    </details>
+    <details class="panel no-print" id="detRetV">
+      <summary><h3 style="display:inline">Retazos de vidrio del taller</h3> <small id="cntRetV" style="color:var(--muted)"></small></summary>
+      <p class="hint">Pedazos de vidrio que ya tienes. El sistema los usa primero, antes de pedir hojas nuevas.</p>
+      <div class="tablewrap"><table>
+        <thead><tr><th>Vidrio</th><th class="num">Ancho (cm)</th><th class="num">Alto (cm)</th><th class="num">Cant.</th><th>Nota</th><th></th></tr></thead>
+        <tbody id="tbRetV"></tbody>
+      </table></div>
+      <div class="row"><button id="addRetV">+ Agregar retazo</button></div>
+    </details>
+    <details class="panel no-print" id="detTipV">
+      <summary><h3 style="display:inline">Tipos de vidrio y tamaño de hoja</h3></summary>
+      <p class="hint">Medida de la hoja que compras de cada vidrio y su precio. «Se puede girar» permite acomodar la pieza acostada; quítalo en vidrios con dibujo o veta que deben ir derechos.</p>
+      <div class="settings">
+        <label for="vMargen">Despunte por orilla de la hoja (cm)<input type="number" id="vMargen" step="0.1" min="0"></label>
+        <label for="vKerf">Espacio entre cortes (cm)<input type="number" id="vKerf" step="0.1" min="0"></label>
+        <label for="vMin">Retazo útil a partir de (cm por lado)<input type="number" id="vMin" step="1" min="0"></label>
+      </div>
+      <div class="tablewrap"><table>
+        <thead><tr><th>Vidrio</th><th class="num">Ancho hoja (cm)</th><th class="num">Alto hoja (cm)</th><th class="num">Precio por hoja</th><th>Se puede girar</th><th></th></tr></thead>
+        <tbody id="tbTipV"></tbody>
+      </table></div>
+      <div class="row"><button id="addTipV">+ Agregar tipo de vidrio</button></div>
+    </details>
+  </section>
+
   <section class="panel" data-view="formulas" hidden>
     <h2>Ajustes generales</h2>
     <p class="hint">Estos ajustes son del taller: si los cambias, cambian para todos.</p>
@@ -336,15 +428,29 @@ function tiposIniciales(){
       q('Hoja exterior (larguero) 1 3/4"','H',3.0,2),q('Hoja interior (cabezal de hoja) 1 3/4"','A',13.0,1),q('Travesaño intermedio 1 3/4"','A',13.0,1),q('Zoclo puerta abatible 1 3/4"','A',13.0,1)]}
   ];
 }
+/* ---------- VIDRIO: configuración ---------- */
+function vidrioInicial(){return {margen:0.5,kerf:0,minUtil:20,tipos:[
+  {nombre:'Claro 6 mm',w:180,h:260,precio:0,girar:true},{nombre:'Claro 3 mm',w:180,h:260,precio:0,girar:true},
+  {nombre:'Filtrasol 6 mm',w:180,h:260,precio:0,girar:true},{nombre:'Esmerilado 6 mm',w:180,h:260,precio:0,girar:true}]}}
+/* Vidrio por hoja: ancho = largo del zoclo de esa hoja + entrada en cerco y traslape; alto = alto − descuento.
+   Valores de partida: se calibran en Perfiles y fórmulas. */
+function vidriosPorDefecto(t){
+  const m=String(t.nombre).match(/(\d)\s*hojas?/);const n=m?+m[1]:1;
+  const z=t.piezas.find(p=>/^(Zoclo 3"|Cabezal y zoclo|Hoja interior|Zoclo puerta abatible)/.test(p.perfil));
+  if(!z)return [];
+  const expr=z.base==='F'?z.formula:(z.base+(+z.desc?'-'+z.desc:''));
+  const abatible=/abatible/i.test(t.nombre);
+  return [{nombre:'Vidrio de hoja',ancho:'('+expr+')+'+(abatible?'2':'1.6'),alto:abatible?'H-20':'H-13',cant:n}];
+}
 function configInicial(){
-  return {version:10,kerf:0.4,minUtil:30,prueba:{A:150,H:120},perfiles:CATALOGO.map(p=>({...p})),tipos:tiposIniciales()};
+  return {version:11,kerf:0.4,minUtil:30,prueba:{A:150,H:120},perfiles:CATALOGO.map(p=>({...p})),tipos:tiposIniciales(),vidrio:vidrioInicial()};
 }
 /* Pasa una configuración anterior (solo 3") al catálogo completo, sin perder descuentos ni precios ya capturados */
 const REN_4H={'Ventana doble corrediza 4 hojas 3"':'Ventana 4 hojas O-X-X-O 3"','Cancel doble corrediza 4 hojas 3"':'Cancel 4 hojas O-X-X-O 3"','Puerta doble corrediza 4 hojas 3"':'Puerta 4 hojas O-X-X-O 3"',
   'Ventana doble corrediza 4 hojas 2"':'Ventana 4 hojas O-X-X-O 2"','Cancel doble corrediza 4 hojas 2"':'Cancel 4 hojas O-X-X-O 2"','Puerta doble corrediza 4 hojas 2"':'Puerta 4 hojas O-X-X-O 2"'};
 const esVerticalHoja=p=>p.base==='H'&&(/^(Cerco|Traslape)/.test(p.perfil)||p.perfil==='Adaptador OXXO');
 function migrarCatalogo(){
-  const c=D.config;const V=10;let ver=c.version||1;if(ver>=V)return false;
+  const c=D.config;const V=11;let ver=c.version||1;if(ver>=V)return false;
   let invCambio=false;const renTipo={};
   if(ver<2){
     const ren={'Cabezal':'Cabezal 3"','Riel':'Riel 3"','Jamba':'Jamba 3"','Cerco':'Cerco 3"','Traslape':'Traslape 3"','Zoclo':'Zoclo 3"','Zoclo puerta':'Zoclo puerta 3"'};
@@ -379,6 +485,7 @@ function migrarCatalogo(){
     Object.keys(REN9).forEach(k=>{if(!renTipo[k])renTipo[k]=REN9[k]});
     Object.keys(renTipo).forEach(k=>{if(REN9[renTipo[k]])renTipo[k]=REN9[renTipo[k]]});
   }
+  if(ver<11){c.vidrio??=vidrioInicial();c.tipos.forEach(t=>{if(!Array.isArray(t.vidrios))t.vidrios=vidriosPorDefecto(t)})}
   if(ver<10){
     // El "cabezal" es el mismo perfil que la jamba: se llama jamba superior y sale del material de Jamba 3"
     c.tipos.forEach(t=>t.piezas.forEach(p=>{
@@ -398,7 +505,9 @@ function migrarCatalogo(){
 
 /* ---------- estado ---------- */
 const ID_PEND='cortes-pendientes';
-let D={config:configInicial(),inventario:[],obras:[],pend:{id:ID_PEND,pendientes:true,piezas:[]}};
+const ID_VID='vidrio-taller';
+let D={config:configInicial(),inventario:[],obras:[],pend:{id:ID_PEND,pendientes:true,piezas:[]},vid:{id:ID_VID,especial:'vidrio',retazos:[],piezas:[]}};
+let calcSelV=null,calcPzV=true;
 let calcPend=true;
 let obraSel=ls.get('obraSel')||null;
 let calcSel=null; // ids de obras a calcular (null = todas las pendientes)
@@ -442,6 +551,7 @@ async function enviar(){
 }
 const guardarObra=o=>{o.act=Date.now();encolar('obra',o.id,o)};
 const guardarPend=()=>{D.pend.act=Date.now();encolar('obra',ID_PEND,D.pend)};
+const guardarVid=()=>{D.vid.act=Date.now();encolar('obra',ID_VID,D.vid)};
 const guardarInv=()=>encolar('inventario',null,D.inventario);
 const guardarCfg=()=>encolar('config',null,D.config);
 
@@ -452,7 +562,7 @@ async function refrescar(silencioso){
     const ae=document.activeElement;const editando=ae&&['INPUT','SELECT','TEXTAREA'].includes(ae.tagName);
     if(editando&&silencioso)return;
     if(j.hojaUrl){ls.set('hojaUrl',j.hojaUrl);ponerLinkHoja(j.hojaUrl)}
-    D.config=j.config||D.config;D.inventario=j.inventario||[];const todas=j.obras||[];D.pend=todas.find(o=>o.id===ID_PEND)||{id:ID_PEND,pendientes:true,piezas:[]};D.obras=todas.filter(o=>o.id!==ID_PEND&&!o.pendientes);
+    D.config=j.config||D.config;D.inventario=j.inventario||[];const todas=j.obras||[];D.pend=todas.find(o=>o.id===ID_PEND)||{id:ID_PEND,pendientes:true,piezas:[]};D.vid=todas.find(o=>o.id===ID_VID)||{id:ID_VID,especial:'vidrio',retazos:[],piezas:[]};D.obras=todas.filter(o=>o.id!==ID_PEND&&!o.pendientes&&o.id!==ID_VID&&!o.especial);
     normalizar();cacheLocal();renderTodo();
     if(!j.config)guardarCfg();
     status('✓ Al día con el taller','ok');
@@ -464,6 +574,9 @@ function normalizar(){
     guardarCfg();if(mig.invCambio)guardarInv()}
   const c=D.config;c.perfiles.forEach(p=>{p.linea??='Otros';p.clave??=''});c.tipos.forEach(t=>{t.linea??=(/2"$/.test(t.nombre)?'2"':'3"')});c.prueba??={A:150,H:120};c.kerf??=0.4;c.minUtil??=30;
   c.tipos.forEach(t=>t.piezas.forEach(p=>{if(!p.base)p.base='F'}));
+  c.vidrio??=vidrioInicial();c.vidrio.tipos??=[];c.tipos.forEach(t=>{if(!Array.isArray(t.vidrios))t.vidrios=vidriosPorDefecto(t)});
+  D.vid??={id:ID_VID,especial:'vidrio',retazos:[],piezas:[]};D.vid.retazos??=[];D.vid.piezas??=[];D.obras=D.obras.filter(o=>o.id!==ID_VID&&!o.especial);
+  D.obras.forEach(o=>{o.vidrioEstado??='pendiente';(o.ventanas||[]).forEach(v=>{if(v.vidrio===undefined)v.vidrio=c.vidrio.tipos[0]?.nombre||''})});
   D.pend??={id:ID_PEND,pendientes:true,piezas:[]};D.pend.piezas??=[];D.obras=D.obras.filter(o=>o.id!==ID_PEND&&!o.pendientes);
   D.obras.forEach(o=>{o.ventanas??=[];o.estado??='pendiente';delete o['respon'+'sable'];delete o.por;
     if(!o.fecha){const d=new Date(o.creada||Date.now());o.fecha=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}});
@@ -507,10 +620,11 @@ function renderObraEd(){
     <h3>Ventanas, puertas y canceles</h3>
     <p class="hint">Ancho y alto del vano terminado, en cm.</p>
     <div class="tablewrap"><table>
-      <thead><tr><th>Nombre de la ventana</th><th>Tipo</th><th class="num">Ancho</th><th class="num">Alto</th><th class="num">Cant.</th><th></th></tr></thead>
+      <thead><tr><th>Nombre de la ventana</th><th>Tipo</th><th>Vidrio</th><th class="num">Ancho</th><th class="num">Alto</th><th class="num">Cant.</th><th></th></tr></thead>
       <tbody id="tbVen">${o.ventanas.map((v,i)=>`<tr>
         <td><input id="vn${i}" data-k="nombre" data-i="${i}" value="${esc(v.nombre)}" placeholder="Ej. Ventana cocina" style="font-weight:600;min-width:150px"></td>
-        <td><select id="vt${i}" data-k="tipo" data-i="${i}">${tipoOpts(v.tipo)}</select></td>
+        <td><select id="vt${i}" data-k="tipo" data-i="${i}" style="min-width:300px">${tipoOpts(v.tipo)}</select></td>
+        <td><select id="vv${i}" data-k="vidrio" data-i="${i}" style="min-width:130px">${vidOpts(v.vidrio,true)}</select></td>
         <td class="num"><input class="w-s" id="va${i}" type="number" step="0.1" data-k="ancho" data-i="${i}" value="${v.ancho}"></td>
         <td class="num"><input class="w-s" id="vh${i}" type="number" step="0.1" data-k="alto" data-i="${i}" value="${v.alto}"></td>
         <td class="num"><input class="w-s" id="vc${i}" type="number" min="1" step="1" data-k="cant" data-i="${i}" value="${v.cant}"></td>
@@ -530,7 +644,7 @@ $('#obraEd').addEventListener('input',e=>{const o=D.obras.find(x=>x.id===obraSel
   guardarObra(o);
   if(['oNombre','oFecha','oEstado'].includes(el.id)){if(el.id==='oNombre'){const btn=$(`[data-obra="${o.id}"]`);if(btn)btn.querySelector('b').textContent=o.nombre||'Obra del '+fechaTxt(o.fecha)}else renderObras()}});
 $('#obraEd').addEventListener('click',e=>{const o=D.obras.find(x=>x.id===obraSel);if(!o)return;const t=e.target;
-  if(t.id==='addVen'){o.ventanas.push({nombre:'Ventana '+(o.ventanas.length+1),tipo:D.config.tipos[0]?.nombre||'',ancho:100,alto:100,cant:1});guardarObra(o);renderObras();document.getElementById('vn'+(o.ventanas.length-1)).select()}
+  if(t.id==='addVen'){{const ant=o.ventanas[o.ventanas.length-1];o.ventanas.push({nombre:'Ventana '+(o.ventanas.length+1),tipo:ant?.tipo||D.config.tipos[0]?.nombre||'',vidrio:ant?ant.vidrio:(D.config.vidrio.tipos[0]?.nombre||''),ancho:100,alto:100,cant:1})}guardarObra(o);renderObras();document.getElementById('vn'+(o.ventanas.length-1)).select()}
   else if(t.dataset.delv!=null){o.ventanas.splice(+t.dataset.delv,1);guardarObra(o);renderObras()}
   else if(t.id==='borrarObra'){$('#borrarBox').hidden=false}
   else if(t.id==='borrarNo'){$('#borrarBox').hidden=true}
@@ -562,6 +676,8 @@ const pendCalc=()=>calcPend?piezasPend():[];
 /* ---------- INVENTARIO ---------- */
 function perfOpts(sel){const P=D.config.perfiles;const ls_=[...LINEAS,...new Set(P.map(p=>p.linea).filter(l=>!LINEAS.includes(l)))];
   return ls_.map(l=>{const g=P.filter(p=>(p.linea||'Otros')===l);return g.length?`<optgroup label="${esc(l==='Mosquitero'||l==='Otros'?l:'Línea '+l)}">${g.map(p=>`<option${p.nombre===sel?' selected':''}>${esc(p.nombre)}</option>`).join('')}</optgroup>`:''}).join('')+(sel&&!P.some(p=>p.nombre===sel)?`<option selected>${esc(sel)}</option>`:'')}
+function vidOpts(sel,conNinguno){const T=D.config.vidrio.tipos;
+  return (conNinguno?`<option value=""${!sel?' selected':''}>Sin vidrio</option>`:'')+T.map(t=>`<option${t.nombre===sel?' selected':''}>${esc(t.nombre)}</option>`).join('')+(sel&&!T.some(t=>t.nombre===sel)?`<option selected>${esc(sel)}</option>`:'')}
 function tipoOpts(sel){const T=D.config.tipos;const L=['3"','2"','1 3/4"'];return [...L,'Otros'].map(l=>{const g=T.filter(t=>(L.includes(t.linea)?t.linea:'Otros')===l);
   return g.length?`<optgroup label="${l==='Otros'?'Otros':'Línea '+l}">${g.slice().sort((a,b)=>a.nombre.localeCompare(b.nombre,'es')).map(t=>`<option${t.nombre===sel?' selected':''}>${esc(t.nombre)}</option>`).join('')}</optgroup>`:''}).join('')+(sel&&!T.some(t=>t.nombre===sel)?`<option selected>${esc(sel)}</option>`:'')}
 function renderInv(){
@@ -761,6 +877,236 @@ $('#aplicarSi').onclick=async()=>{
   calcSel=null;renderTodo();show('inventario');
 };
 
+/* ---------- CORTES DE VIDRIO ---------- */
+/* Optimizador de cortes de vidrio (guillotina: cada corte va de lado a lado del pedazo).
+   piezas: [{w,h,girar,et,...}]   retazos: [{w,h,nota}]   hoja: {w,h}
+   opts: {kerf, margen, minUtil, tiempo}
+   Devuelve {hojas:[{fuente:'inv'|'nuevo',w,h,nota,piezas:[{x,y,w,h,rot,p}],libres:[{x,y,w,h}]}], sinUsar:[retazos], noCaben:[piezas]} */
+function optimizarVidrio(piezas,retazos,hoja,opts){
+  opts=opts||{};
+  const K=+opts.kerf||0, M=+opts.margen||0, MIN=+opts.minUtil||20, T=opts.tiempo||250;
+  const EPS=1e-6;
+  const HW=hoja.w-2*M, HH=hoja.h-2*M;
+  const cabeEn=(p,W,H)=>(p.w<=W+EPS&&p.h<=H+EPS)||(p.girar&&p.h<=W+EPS&&p.w<=H+EPS);
+  const noCaben=[],lista=[];
+  for(const p of piezas){
+    if(cabeEn(p,HW,HH)||retazos.some(r=>cabeEn(p,r.w,r.h)))lista.push(p);else noCaben.push(p);
+  }
+  const ORDEN=[(a,b)=>b.w*b.h-a.w*a.h,(a,b)=>Math.max(b.w,b.h)-Math.max(a.w,a.h)||b.w*b.h-a.w*a.h,
+    (a,b)=>b.h-a.h||b.w-a.w,(a,b)=>b.w-a.w||b.h-a.h,(a,b)=>(b.w+b.h)-(a.w+a.h)];
+  const ELEGIR=[ // puntuación de un hueco libre (menor = mejor)
+    (f,w,h)=>f.w*f.h-w*h,
+    (f,w,h)=>Math.min(f.w-w,f.h-h),
+    (f,w,h)=>Math.max(f.w-w,f.h-h)];
+  const PARTIR=['corto','largo','minArea','maxArea'];
+
+  function correr(orden,elegir,partir,semilla){
+    let ps=lista.slice();
+    if(semilla){let s=semilla;const rnd=()=>(s=(s*16807)%2147483647)/2147483647;
+      ps.sort(orden);for(let i=ps.length-1;i>0;i--){if(rnd()<0.35){const j=Math.max(0,i-1-Math.floor(rnd()*3));[ps[i],ps[j]]=[ps[j],ps[i]]}}}
+    else ps.sort(orden);
+    const abiertas=[];
+    const invs=retazos.map(r=>({fuente:'inv',w:r.w,h:r.h,nota:r.nota,ox:0,oy:0,piezas:[],libres:[{x:0,y:0,w:r.w,h:r.h}],abierta:false}));
+    const nueva=()=>({fuente:'nuevo',w:hoja.w,h:hoja.h,ox:M,oy:M,piezas:[],libres:[{x:M,y:M,w:HW,h:HH}],abierta:true});
+    for(const p of ps){
+      let mejor=null;
+      const prueba=(b)=>{for(let i=0;i<b.libres.length;i++){const f=b.libres[i];
+        for(const rot of (p.girar&&Math.abs(p.w-p.h)>EPS?[false,true]:[false])){
+          const w=rot?p.h:p.w,h=rot?p.w:p.h;
+          if(w<=f.w+EPS&&h<=f.h+EPS){const sc=elegir(f,w,h)+(b.abierta?0:1e-3)+(b.fuente==='nuevo'&&!b.piezas.length?1e9:0);
+            if(!mejor||sc<mejor.sc-EPS)mejor={b,i,rot,w,h,sc}}}}};
+      abiertas.forEach(prueba);invs.forEach(b=>{if(!b.abierta)prueba(b)});
+      if(!mejor){const b=nueva();if(!cabeEn(p,HW,HH)){noCaben.push(p);continue}abiertas.push(b);prueba(b)}
+      const {b,i,rot,w,h}=mejor;if(!b.abierta){b.abierta=true;abiertas.push(b)}
+      const f=b.libres[i];b.libres.splice(i,1);
+      b.piezas.push({x:f.x,y:f.y,w,h,rot,p});
+      const rw=f.w-w-K, rh=f.h-h-K; // sobrante a la derecha y abajo, descontando el corte
+      let horiz; // true: primer corte horizontal (de lado a lado del hueco a lo ancho)
+      if(partir==='corto')horiz=rw<rh; else if(partir==='largo')horiz=rw>=rh;
+      else {const a1=Math.max(0,rw)*h, a2=Math.max(0,rh)*f.w, b1=Math.max(0,rw)*f.h, b2=Math.max(0,rh)*w;
+        const minA=Math.min(a1,a2), minB=Math.min(b1,b2); horiz=partir==='minArea'?minA<minB:minA>=minB;}
+      const nuevos=horiz?[{x:f.x+w+K,y:f.y,w:rw,h},{x:f.x,y:f.y+h+K,w:f.w,h:rh}]
+                         :[{x:f.x+w+K,y:f.y,w:rw,h:f.h},{x:f.x,y:f.y+h+K,w,h:rh}];
+      nuevos.forEach(n=>{if(n.w>EPS&&n.h>EPS)b.libres.push(n)});
+    }
+    const usadas=abiertas.filter(b=>b.piezas.length);
+    const nNuevas=usadas.filter(b=>b.fuente==='nuevo').length;
+    const areaInv=usadas.filter(b=>b.fuente==='inv').reduce((s,b)=>s+b.w*b.h,0);
+    // mejor: menos hojas nuevas; luego el mayor retazo útil que queda en hojas nuevas; luego menos retazos del taller tocados
+    let mayor=0;usadas.filter(b=>b.fuente==='nuevo').forEach(b=>b.libres.forEach(l=>{if(l.w>=MIN&&l.h>=MIN)mayor=Math.max(mayor,l.w*l.h)}));
+    return {usadas,invs,nNuevas,clave:[nNuevas,-mayor,areaInv]};
+  }
+  const mejorDe=(a,b)=>{if(!a)return b;for(let k=0;k<3;k++){if(b.clave[k]<a.clave[k]-EPS)return b;if(b.clave[k]>a.clave[k]+EPS)return a}return a};
+  let best=null;const t0=Date.now();
+  for(const o of ORDEN)for(const e of ELEGIR)for(const s of PARTIR)best=mejorDe(best,correr(o,e,s,0));
+  let semilla=7;
+  while(Date.now()-t0<T&&lista.length>2){semilla=(semilla*48271)%2147483647;
+    best=mejorDe(best,correr(ORDEN[semilla%ORDEN.length],ELEGIR[semilla%ELEGIR.length],PARTIR[semilla%PARTIR.length],semilla))}
+  const hojas=(best?best.usadas:[]).map(b=>({fuente:b.fuente,w:b.w,h:b.h,nota:b.nota,piezas:b.piezas,
+    libres:b.libres.filter(l=>l.w>EPS&&l.h>EPS)}));
+  hojas.sort((a,b)=>a.fuente===b.fuente?0:a.fuente==='inv'?-1:1);
+  const sinUsar=best?best.invs.filter(b=>!b.abierta).map(b=>({w:b.w,h:b.h,nota:b.nota})):retazos.slice();
+  return {hojas,sinUsar,noCaben};
+}
+
+const obrasVidPend=()=>D.obras.filter(o=>o.vidrioEstado!=='cortado'&&o.ventanas.some(v=>v.vidrio));
+const obrasCalcV=()=>{const p=obrasVidPend();return calcSelV?p.filter(o=>calcSelV.has(o.id)):p};
+const pzVPend=()=>D.vid.piezas.filter(x=>x.estado!=='cortado'&&+x.w>0&&+x.h>0);
+const pzVCalc=()=>calcPzV?pzVPend():[];
+function calcularVidrio(){
+  const C=D.config,V=C.vidrio,errores=[],porTipo={};
+  const add=(tipo,pz)=>{(porTipo[tipo]??=[]).push(pz)};
+  obrasCalcV().forEach(o=>o.ventanas.forEach(v=>{if(!v.vidrio)return;
+    const t=C.tipos.find(x=>x.nombre===v.tipo);const et=(v.nombre||'')+' · '+nombreObra(o);
+    if(!t){errores.push(`«${et}»: el tipo «${v.tipo}» ya no existe.`);return}
+    const A=+v.ancho,H=+v.alto,n=Math.max(1,Math.round(+v.cant||1));
+    if(!(A>0&&H>0)){errores.push(`«${et}»: falta ancho o alto.`);return}
+    (t.vidrios||[]).forEach(g=>{const w=Math.round(evalF(g.ancho,A,H)*10)/10,h=Math.round(evalF(g.alto,A,H)*10)/10;
+      if(!(w>0&&h>0)){errores.push(`Fórmula de vidrio inválida en «${t.nombre}» → ${g.nombre}`);return}
+      for(let k=0;k<n*(+g.cant||0);k++)add(v.vidrio,{w,h,et:v.nombre||'',obra:nombreObra(o),pieza:g.nombre})})}));
+  pzVCalc().forEach(x=>{const n=Math.max(1,Math.round(+x.cant||1));for(let k=0;k<n;k++)add(x.vidrio,{w:+x.w,h:+x.h,et:x.para||'Pieza suelta',obra:'Piezas sueltas',pieza:'Pieza suelta'})});
+  const res=[];
+  Object.keys(porTipo).forEach(nombre=>{const tv=V.tipos.find(t=>t.nombre===nombre);
+    if(!tv){errores.push(`El vidrio «${nombre}» no está en la lista de tipos de vidrio.`);return}
+    const girar=tv.girar!==false;const pzs=porTipo[nombre].map(p=>({...p,girar}));
+    const rets=[];D.vid.retazos.filter(r=>r.vidrio===nombre&&+r.w>0&&+r.h>0).forEach(r=>{for(let k=0;k<Math.max(1,Math.round(+r.cant||1));k++)rets.push({w:+r.w,h:+r.h,nota:r.nota||''})});
+    const o=optimizarVidrio(pzs,rets,{w:+tv.w,h:+tv.h},{kerf:+V.kerf||0,margen:+V.margen||0,minUtil:+V.minUtil||20,tiempo:220});
+    o.noCaben.forEach(p=>errores.push(`El vidrio de ${fmt(p.w)} × ${fmt(p.h)} cm (${p.et}) no cabe en la hoja de ${nombre} (${fmt(tv.w,0)} × ${fmt(tv.h,0)} cm).`));
+    res.push({tipo:tv,piezas:pzs,...o,nuevas:o.hojas.filter(h=>h.fuente==='nuevo').length,area:pzs.reduce((s,p)=>s+p.w*p.h,0)});
+  });
+  return {res,errores};
+}
+const utiles=(h,minU)=>h.libres.filter(l=>l.w>=minU-1e-6&&l.h>=minU-1e-6);
+function svgHoja(h,minU){
+  const W=h.w,H=h.h,pad=Math.max(W,H)*0.07,fs=Math.max(W,H)/40;
+  const r=n=>Math.round(n*10)/10;
+  let g=`<svg viewBox="${-pad} ${-pad} ${W+pad*1.6} ${H+pad*1.6}" role="img" aria-label="Hoja de ${r(W)} por ${r(H)} cm">`;
+  g+=`<rect class="sv-hoja" x="0" y="0" width="${W}" height="${H}"/>`;
+  g+=`<text class="sv-cota" x="${W/2}" y="${-pad*0.35}" font-size="${fs}" text-anchor="middle">${fmt(W)} cm</text>`;
+  g+=`<text class="sv-cota" x="${-pad*0.35}" y="${H/2}" font-size="${fs}" text-anchor="middle" transform="rotate(-90 ${-pad*0.35} ${H/2})">${fmt(H)} cm</text>`;
+  utiles(h,minU).forEach(l=>{g+=`<rect class="sv-util" x="${l.x}" y="${l.y}" width="${l.w}" height="${l.h}"/>`;
+    const f=Math.min(fs,l.w/7,l.h/2.2);if(f>fs*0.45)g+=`<text class="sv-tu" x="${l.x+l.w/2}" y="${l.y+l.h/2+f*0.35}" font-size="${f}" text-anchor="middle">${fmt(l.w)}×${fmt(l.h)}</text>`});
+  h.piezas.forEach((p,i)=>{g+=`<rect class="sv-pz" x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}"><title>${esc(fmt(p.p.w)+' × '+fmt(p.p.h)+' cm'+(p.rot?' (acostado)':'')+' · '+p.p.et+' · '+p.p.obra)}</title></rect>`;
+    const f=Math.min(fs*1.1,p.w/7.5,p.h/3.2);
+    if(f>fs*0.35){g+=`<text class="sv-t" x="${p.x+p.w/2}" y="${p.y+p.h/2}" font-size="${f}" text-anchor="middle" font-weight="600">${fmt(p.p.w)} × ${fmt(p.p.h)}</text>`;
+      const f2=Math.min(f*0.8,p.w/(Math.max(6,(p.p.et||'').length)*0.62));
+      if(f2>fs*0.3&&p.h>f*3)g+=`<text class="sv-t2" x="${p.x+p.w/2}" y="${p.y+p.h/2+f*1.25}" font-size="${f2}" text-anchor="middle">${esc(p.p.et||'')}</text>`;
+      if(p.rot&&p.h>f*4.4)g+=`<text class="sv-t2" x="${p.x+p.w/2}" y="${p.y+p.h/2+f*2.4}" font-size="${f2*0.85}" text-anchor="middle">(acostado)</text>`}
+    else g+=`<text class="sv-t" x="${p.x+p.w/2}" y="${p.y+p.h/2+fs*0.3}" font-size="${Math.max(Math.min(p.w,p.h)/3,fs*0.4)}" text-anchor="middle">${i+1}</text>`});
+  return g+'</svg>';
+}
+let ultimoV=null;
+function renderVidrio(){
+  const V=D.config.vidrio;
+  const po=obrasVidPend();
+  $('#selObrasV').innerHTML=po.map(o=>`<label><input type="checkbox" data-calcv="${o.id}"${!calcSelV||calcSelV.has(o.id)?' checked':''}> ${esc(nombreObra(o))} <small style="color:var(--muted)">${fechaTxt(o.fecha)}</small></label>`).join('')||'<p class="hint">No hay obras con vidrio pendiente.</p>';
+  const np=pzVPend().reduce((s,x)=>s+Math.max(1,Math.round(+x.cant||1)),0);
+  if(np)$('#selObrasV').insertAdjacentHTML('beforeend',`<label><input type="checkbox" data-calcpzv="1"${calcPzV?' checked':''}> <b>Piezas sueltas de vidrio</b> <small style="color:var(--muted)">${np} pieza(s)</small></label>`);
+  const {res,errores}=calcularVidrio();ultimoV=res;
+  $('#erroresV').innerHTML=errores.length?`<div class="err"><b>Revisa:</b><br>${errores.map(esc).join('<br>')}</div>`:'';
+  let hojasN=0,costo=0,areaP=0,areaUsada=0,util=0,nRet=0,nPz=0;
+  res.forEach(r=>{hojasN+=r.nuevas;costo+=r.nuevas*(+r.tipo.precio||0);areaP+=r.area;nPz+=r.piezas.length-r.noCaben.length;
+    r.hojas.forEach(h=>{areaUsada+=h.w*h.h;if(h.fuente==='inv')nRet++;utiles(h,+V.minUtil||20).forEach(l=>util+=l.w*l.h)})});
+  $('#tilesV').innerHTML=`<div class="tile key"><b>${hojasN}</b><span>hojas de vidrio a comprar</span></div>
+    <div class="tile"><b>${nPz}</b><span>piezas de vidrio · ${fmt(areaP/1e4,2)} m²</span></div>
+    <div class="tile"><b>${nRet}</b><span>retazos del taller que se usan</span></div>
+    <div class="tile"><b>${fmt(areaUsada?(areaP+util)/areaUsada*100:0,0)}%</b><span>del vidrio cortado se aprovecha (piezas + retazos útiles de ${fmt(util/1e4,2)} m²)</span></div>
+    ${costo>0?`<div class="tile"><b>${money(costo)}</b><span>costo estimado del vidrio</span></div>`:''}`;
+  $('#tbCompraV').innerHTML=res.map(r=>`<tr><td>${esc(r.tipo.nombre)}</td><td class="num">${fmt(r.tipo.w,0)} × ${fmt(r.tipo.h,0)}</td><td class="num">${r.piezas.length}</td><td class="num">${fmt(r.area/1e4,2)}</td>
+    <td class="num">${r.hojas.filter(h=>h.fuente==='inv').length}</td><td class="num"><b>${r.nuevas}</b></td><td class="num">${+r.tipo.precio?money(r.nuevas*r.tipo.precio):'—'}</td></tr>`).join('')||'<tr><td colspan="7" class="hint">Elige el vidrio de cada ventana en Obras, o agrega piezas sueltas de vidrio.</td></tr>';
+  // despiece agrupado
+  const filas=[];
+  obrasCalcV().forEach(o=>o.ventanas.forEach(v=>{if(!v.vidrio)return;const t=D.config.tipos.find(x=>x.nombre===v.tipo);if(!t)return;const n=Math.max(1,Math.round(+v.cant||1));
+    (t.vidrios||[]).forEach(g=>{const w=evalF(g.ancho,+v.ancho,+v.alto),h=evalF(g.alto,+v.ancho,+v.alto);filas.push([nombreObra(o),v.nombre||'',g.nombre,v.vidrio,w,h,(+g.cant||0)*n])})}));
+  pzVCalc().forEach(x=>filas.push(['Piezas sueltas',x.para||'—','Pieza suelta',x.vidrio,+x.w,+x.h,Math.max(1,Math.round(+x.cant||1))]));
+  ultimoV.filas=filas;
+  $('#tbDespV').innerHTML=filas.map(f=>`<tr><td>${esc(f[0])}</td><td><b>${esc(f[1])}</b></td><td>${esc(f[2])}</td><td>${esc(f[3])}</td><td class="num">${isNaN(f[4])?'—':fmt(f[4])}</td><td class="num">${isNaN(f[5])?'—':fmt(f[5])}</td><td class="num">${f[6]}</td></tr>`).join('')||'<tr><td colspan="7" class="hint">Sin vidrios por cortar.</td></tr>';
+  $('#planV').innerHTML=res.map(r=>{let nI=0,nN=0;return r.hojas.map(h=>{const pz=h.piezas.reduce((s,p)=>s+p.w*p.h,0);const num=h.fuente==='inv'?++nI:++nN;
+    return `<div class="hoja-v"><h4>${esc(r.tipo.nombre)} · ${h.fuente==='inv'?'Retazo':'Hoja'} ${num}<small><span class="chip ${h.fuente==='inv'?'inv':'new'}">${h.fuente==='inv'?'Taller':'Comprar'}</span>${fmt(h.w)} × ${fmt(h.h)} cm · ${h.piezas.length} pieza(s) · ${fmt(pz/(h.w*h.h)*100,0)}% usado</small></h4>
+    ${svgHoja(h,+V.minUtil||20)}
+    <div class="lista">${h.piezas.map((p,k)=>`${k+1}. ${fmt(p.p.w)}×${fmt(p.p.h)}${p.rot?' (acostado)':''} · ${esc(p.p.et)}`).join('<br>')}${utiles(h,+V.minUtil||20).length?`<br><span style="color:var(--ok)">Retazos útiles: ${utiles(h,+V.minUtil||20).map(l=>fmt(l.w)+'×'+fmt(l.h)).join(', ')}</span>`:''}</div></div>`}).join('')}).join('')||'<p class="hint">Sin cortes de vidrio por ahora.</p>';
+  renderVidrioDatos();
+}
+function renderVidrioDatos(){
+  const V=D.config.vidrio;
+  $('#vMargen').value=V.margen;$('#vKerf').value=V.kerf;$('#vMin').value=V.minUtil;
+  $('#tbTipV').innerHTML=V.tipos.map((t,i)=>`<tr><td><input id="tvn${i}" data-k="nombre" data-i="${i}" value="${esc(t.nombre)}" style="min-width:150px"></td>
+    <td class="num"><input class="w-m" id="tvw${i}" type="number" step="1" data-k="w" data-i="${i}" value="${t.w}"></td>
+    <td class="num"><input class="w-m" id="tvh${i}" type="number" step="1" data-k="h" data-i="${i}" value="${t.h}"></td>
+    <td class="num"><input class="w-m" id="tvp${i}" type="number" step="0.01" data-k="precio" data-i="${i}" value="${t.precio}"></td>
+    <td><input type="checkbox" id="tvg${i}" data-k="girar" data-i="${i}"${t.girar!==false?' checked':''}></td>
+    <td><button class="x" data-del="${i}" aria-label="Quitar">×</button></td></tr>`).join('');
+  const R_=D.vid.retazos;$('#cntRetV').textContent=R_.length?`(${R_.reduce((s,x)=>s+Math.max(1,+x.cant||1),0)})`:'';
+  $('#tbRetV').innerHTML=R_.map((x,i)=>`<tr><td><select id="rvv${i}" data-k="vidrio" data-i="${i}" style="min-width:140px">${vidOpts(x.vidrio)}</select></td>
+    <td class="num"><input class="w-s" id="rvw${i}" type="number" step="0.1" data-k="w" data-i="${i}" value="${x.w}"></td>
+    <td class="num"><input class="w-s" id="rvh${i}" type="number" step="0.1" data-k="h" data-i="${i}" value="${x.h}"></td>
+    <td class="num"><input class="w-s" id="rvc${i}" type="number" min="1" step="1" data-k="cant" data-i="${i}" value="${x.cant}"></td>
+    <td><input id="rvn${i}" data-k="nota" data-i="${i}" value="${esc(x.nota)}"></td>
+    <td><button class="x" data-del="${i}" aria-label="Quitar">×</button></td></tr>`).join('')||'<tr><td colspan="6" class="hint">Sin retazos: todo se corta de hojas nuevas.</td></tr>';
+  const P=D.vid.piezas;const pp=P.filter(x=>x.estado!=='cortado').length;$('#cntPzV').textContent=pp?`(${pp} pendiente(s))`:'';
+  $('#tbPzV').innerHTML=P.map((x,i)=>`<tr><td><input id="pvp${i}" data-k="para" data-i="${i}" value="${esc(x.para)}" placeholder="Ej. espejo baño" style="min-width:160px"></td>
+    <td><select id="pvv${i}" data-k="vidrio" data-i="${i}" style="min-width:140px">${vidOpts(x.vidrio)}</select></td>
+    <td class="num"><input class="w-s" id="pvw${i}" type="number" step="0.1" data-k="w" data-i="${i}" value="${x.w}"></td>
+    <td class="num"><input class="w-s" id="pvh${i}" type="number" step="0.1" data-k="h" data-i="${i}" value="${x.h}"></td>
+    <td class="num"><input class="w-s" id="pvc${i}" type="number" min="1" step="1" data-k="cant" data-i="${i}" value="${x.cant}"></td>
+    <td><select id="pve${i}" data-k="estado" data-i="${i}" style="min-width:125px"><option value="pendiente"${x.estado!=='cortado'?' selected':''}>Pendiente</option><option value="cortado"${x.estado==='cortado'?' selected':''}>Cortado</option></select></td>
+    <td><button class="x" data-del="${i}" aria-label="Quitar">×</button></td></tr>`).join('')||'<tr><td colspan="7" class="hint">Sin piezas sueltas.</td></tr>';
+}
+let tRecalcV=null;const recalcV=()=>{clearTimeout(tRecalcV);tRecalcV=setTimeout(()=>{if(!$('[data-view="vidrio"]').hidden){const ae=document.activeElement?.id;renderVidrio();if(ae&&document.getElementById(ae))document.getElementById(ae).focus()}},600)};
+function editorLista(sel,arr,guardar,nuevo){
+  $(sel).addEventListener('input',e=>{const el=e.target,i=el.dataset.i;if(i==null)return;const x=arr()[i];
+    x[el.dataset.k]=el.type==='checkbox'?el.checked:el.type==='number'?(parseFloat(el.value)||0):el.value;guardar();recalcV()});
+  $(sel).addEventListener('click',e=>{const d=e.target.dataset.del;if(d==null)return;arr().splice(+d,1);guardar();renderVidrio()});
+}
+editorLista('#tbTipV',()=>D.config.vidrio.tipos,guardarCfg);
+editorLista('#tbRetV',()=>D.vid.retazos,guardarVid);
+editorLista('#tbPzV',()=>D.vid.piezas,guardarVid);
+let nombreVidAnt=null;
+$('#tbTipV').addEventListener('focusin',e=>{if(e.target.dataset.k==='nombre')nombreVidAnt=e.target.defaultValue});
+$('#tbTipV').addEventListener('change',e=>{if(e.target.dataset.k!=='nombre')return;const viejo=nombreVidAnt,nuevo=e.target.value;if(!viejo||viejo===nuevo)return;
+  D.obras.forEach(o=>{let ch=false;o.ventanas.forEach(v=>{if(v.vidrio===viejo){v.vidrio=nuevo;ch=true}});if(ch)guardarObra(o)});
+  let cv=false;D.vid.retazos.concat(D.vid.piezas).forEach(x=>{if(x.vidrio===viejo){x.vidrio=nuevo;cv=true}});if(cv)guardarVid();
+  e.target.defaultValue=nuevo;nombreVidAnt=nuevo;renderObras();renderVidrio()});
+$('#addTipV').onclick=()=>{D.config.vidrio.tipos.push({nombre:'Vidrio nuevo',w:180,h:260,precio:0,girar:true});guardarCfg();renderVidrio()};
+$('#addRetV').onclick=()=>{D.vid.retazos.push({vidrio:D.config.vidrio.tipos[0]?.nombre||'',w:60,h:60,cant:1,nota:''});guardarVid();renderVidrio()};
+$('#addPzV').onclick=()=>{const a=D.vid.piezas[D.vid.piezas.length-1];D.vid.piezas.push({para:a?.para||'',vidrio:a?.vidrio||D.config.vidrio.tipos[0]?.nombre||'',w:50,h:50,cant:1,fecha:hoy(),estado:'pendiente'});guardarVid();renderVidrio();const el=document.getElementById('pvp'+(D.vid.piezas.length-1));if(el)el.select()};
+$('#vMargen').oninput=e=>{D.config.vidrio.margen=parseFloat(e.target.value)||0;guardarCfg();recalcV()};
+$('#vKerf').oninput=e=>{D.config.vidrio.kerf=parseFloat(e.target.value)||0;guardarCfg();recalcV()};
+$('#vMin').oninput=e=>{D.config.vidrio.minUtil=parseFloat(e.target.value)||0;guardarCfg();recalcV()};
+$('#selObrasV').addEventListener('change',e=>{if(e.target.dataset.calcpzv){calcPzV=e.target.checked;renderVidrio();return}const id=e.target.dataset.calcv;if(!id)return;
+  if(!calcSelV)calcSelV=new Set(obrasVidPend().map(o=>o.id));e.target.checked?calcSelV.add(id):calcSelV.delete(id);renderVidrio()});
+$('#aplicarV').onclick=()=>{const n=obrasCalcV().length,np=pzVCalc().length;if(!n&&!np)return;
+  $('#confirmTxtV').textContent=`¿Marcar como cortado el vidrio de${n?` ${n} obra(s)`:''}${n&&np?' y':''}${np?` ${np} pieza(s) suelta(s)`:''}, y actualizar los retazos?`;$('#confirmBoxV').hidden=false};
+$('#aplicarNoV').onclick=()=>{$('#confirmBoxV').hidden=true};
+$('#aplicarSiV').onclick=async()=>{$('#confirmBoxV').hidden=true;
+  if(modo==='nube'){try{await enviar();await refrescar(false)}catch(e){status('Sin conexión: no se actualizaron los retazos','bad');return}}
+  const {res}=calcularVidrio();const obras=obrasCalcV(),pz=pzVCalc();if(!obras.length&&!pz.length)return;
+  const minU=+D.config.vidrio.minUtil||20;const tocados=new Set(res.map(r=>r.tipo.nombre));
+  const nuevos=D.vid.retazos.filter(x=>!tocados.has(x.vidrio)).map(x=>({...x}));
+  res.forEach(r=>{r.sinUsar.forEach(b=>nuevos.push({vidrio:r.tipo.nombre,w:b.w,h:b.h,cant:1,nota:b.nota||''}));
+    r.hojas.forEach(h=>utiles(h,minU).forEach(l=>nuevos.push({vidrio:r.tipo.nombre,w:Math.round(l.w*10)/10,h:Math.round(l.h*10)/10,cant:1,nota:'sobrante '+fechaTxt(hoy())})))});
+  const m={};nuevos.forEach(x=>{const a=Math.max(x.w,x.h),b=Math.min(x.w,x.h);const k=x.vidrio+'|'+a+'|'+b+'|'+(x.nota||'');if(m[k])m[k].cant+=Math.max(1,+x.cant||1);else m[k]={...x,w:a,h:b,cant:Math.max(1,+x.cant||1)}});
+  D.vid.retazos=Object.values(m);pz.forEach(x=>{x.estado='cortado';x.cortado=hoy()});guardarVid();
+  obras.forEach(o=>{o.vidrioEstado='cortado';guardarObra(o)});calcSelV=null;renderTodo();
+  $('#detRetV').open=true;renderVidrio();$('#detRetV').scrollIntoView?.({behavior:'smooth'})};
+$('#imprimirV').onclick=()=>{const obras=obrasCalcV();
+  $('#printHeadV').innerHTML=`<b style="font-size:13pt">Cortes de Aluminio Godo · Cortes de vidrio</b><br>Impreso: ${new Date().toLocaleString('es-MX',{dateStyle:'long',timeStyle:'short'})} · Obras: ${esc(obras.map(nombreObra).concat(pzVCalc().length?['Piezas sueltas']:[]).join(', ')||'—')}`;
+  document.body.classList.add('pv');window.print();setTimeout(()=>document.body.classList.remove('pv'),500)};
+window.addEventListener('afterprint',()=>document.body.classList.remove('pv'));
+$('#guardarHojaV').onclick=async()=>{const m=$('#hojaMsgV');const di=t=>{m.textContent=t;m.hidden=false};
+  if(modo!=='nube'){di('Sin conexión con el taller: no se pudo guardar en la hoja.');return}
+  const res=ultimoV||[];if(!res.length){di('No hay vidrio por cortar para guardar.');return}
+  const r2=x=>Math.round(x*100)/100,minU=+D.config.vidrio.minUtil||20;
+  const reporte={fecha:new Date().toLocaleString('es-MX',{dateStyle:'medium',timeStyle:'short'}),obras:obrasCalcV().map(nombreObra).concat(pzVCalc().length?['Piezas sueltas']:[]),
+    compra:res.map(r=>[r.tipo.nombre,r.tipo.w+' × '+r.tipo.h,r.piezas.length,r2(r.area/1e4),r.hojas.filter(h=>h.fuente==='inv').length,r.nuevas,r2(r.nuevas*(+r.tipo.precio||0))]),
+    despiece:(res.filas||[]).map(f=>[f[0],f[1],f[2],f[3],isNaN(f[4])?'':r2(f[4]),isNaN(f[5])?'':r2(f[5]),f[6]]),
+    hojas:res.flatMap(r=>{let nI=0,nN=0;return r.hojas.map(h=>({tipo:r.tipo.nombre,n:h.fuente==='inv'?++nI:++nN,taller:h.fuente==='inv',w:h.w,h:h.h,
+      piezas:h.piezas.map(p=>({w:p.p.w,h:p.p.h,x:r2(p.x),y:r2(p.y),rot:!!p.rot,et:p.p.et||''})),utiles:utiles(h,minU).map(l=>r2(l.w)+' × '+r2(l.h))}))})};
+  di('Guardando en tu hoja…');
+  try{const rr=await fetch(api.url,{method:'POST',body:JSON.stringify({clave:api.clave,accion:'reporteVidrio',reporte})});const j=await rr.json();
+    if(!j.ok)throw new Error(j.error);di('✓ Guardado en tu hoja: pestaña Vidrio.');const hu=ls.get('hojaUrl');if(hu){const a=$('#linkHoja3');a.href=hu;a.hidden=false}}
+  catch(e){di(e.message==='clave'?'La clave del taller no es correcta.':'No se pudo guardar. Revisa que actualizaste el código del servidor y publicaste una Nueva versión.')}};
+
 /* ---------- FÓRMULAS ---------- */
 function renderForm(){
   const C=D.config;$('#kerf').value=C.kerf;$('#minUtil').value=C.minUtil;$('#pA').value=C.prueba.A;$('#pH').value=C.prueba.H;
@@ -781,7 +1127,16 @@ function renderForm(){
       <td class="num"><input class="w-s" id="fc${ti}_${pi}" type="number" min="1" data-ti="${ti}" data-pi="${pi}" data-pk="cant" value="${p.cant}"></td>
       <td class="num prueba">${isNaN(v)?'—':fmt(v)}</td>
       <td><button class="x" data-ti="${ti}" data-delpi="${pi}" aria-label="Quitar pieza">×</button></td></tr>`}).join('')}
-    </tbody></table></div><div><button data-addpi="${ti}">+ Pieza</button></div></div>`).join('');
+    </tbody></table></div><div><button data-addpi="${ti}">+ Pieza</button></div>
+    <div class="tablewrap"><table><thead><tr><th>Vidrio</th><th>Ancho (fórmula)</th><th>Alto (fórmula)</th><th class="num">Piezas</th><th class="num">Prueba ${fmt(C.prueba.A,0)}×${fmt(C.prueba.H,0)}</th><th></th></tr></thead><tbody>
+    ${(t.vidrios||[]).map((g,gi)=>{const wv=evalF(g.ancho,+C.prueba.A,+C.prueba.H),hv=evalF(g.alto,+C.prueba.A,+C.prueba.H);return `<tr>
+      <td><input id="gn${ti}_${gi}" data-ti="${ti}" data-gi="${gi}" data-gk="nombre" value="${esc(g.nombre)}" style="min-width:130px"></td>
+      <td><input class="${isNaN(wv)?'bad':''}" id="gw${ti}_${gi}" data-ti="${ti}" data-gi="${gi}" data-gk="ancho" value="${esc(g.ancho)}" style="font-family:var(--mono)"></td>
+      <td><input class="${isNaN(hv)?'bad':''}" id="gh${ti}_${gi}" data-ti="${ti}" data-gi="${gi}" data-gk="alto" value="${esc(g.alto)}" style="font-family:var(--mono)"></td>
+      <td class="num"><input class="w-s" id="gc${ti}_${gi}" type="number" min="1" data-ti="${ti}" data-gi="${gi}" data-gk="cant" value="${g.cant}"></td>
+      <td class="num prueba">${isNaN(wv)||isNaN(hv)?'—':fmt(wv)+' × '+fmt(hv)}</td>
+      <td><button class="x" data-ti="${ti}" data-delgi="${gi}" aria-label="Quitar vidrio">×</button></td></tr>`}).join('')||'<tr><td colspan="6" class="hint">Este tipo no lleva vidrio.</td></tr>'}
+    </tbody></table></div><div><button data-addgi="${ti}">+ Vidrio</button></div></div>`).join('');
 }
 $('#kerf').oninput=e=>{D.config.kerf=parseFloat(e.target.value)||0;guardarCfg()};
 $('#minUtil').oninput=e=>{D.config.minUtil=parseFloat(e.target.value)||0;guardarCfg()};
@@ -798,6 +1153,9 @@ $('#addTipo').onclick=()=>{D.config.tipos.push({nombre:'Nuevo tipo',linea:'3"',p
 $('#tipos').addEventListener('input',e=>{const el=e.target,ti=el.dataset.ti;if(ti==null)return;const C=D.config;
   if(el.dataset.tl){C.tipos[ti].linea=el.value}
   else if(el.dataset.tk){const old=C.tipos[ti].nombre;C.tipos[ti].nombre=el.value;D.obras.forEach(o=>{let ch=false;o.ventanas.forEach(v=>{if(v.tipo===old){v.tipo=el.value;ch=true}});if(ch)guardarObra(o)})}
+  else if(el.dataset.gk){const g=C.tipos[ti].vidrios[el.dataset.gi];g[el.dataset.gk]=el.type==='number'?(parseFloat(el.value)||0):el.value;
+    const wv=evalF(g.ancho,+C.prueba.A,+C.prueba.H),hv=evalF(g.alto,+C.prueba.A,+C.prueba.H);el.closest('tr').querySelector('.prueba').textContent=isNaN(wv)||isNaN(hv)?'—':fmt(wv)+' × '+fmt(hv);
+    if(el.dataset.gk==='ancho'||el.dataset.gk==='alto')el.classList.toggle('bad',isNaN(evalF(el.value,+C.prueba.A,+C.prueba.H)))}
   else{const p=C.tipos[ti].piezas[el.dataset.pi];p[el.dataset.pk]=el.type==='number'?(parseFloat(el.value)||0):el.value;
     if(el.dataset.pk==='base'){guardarCfg();renderForm();return}
     const v=evalPieza(p,+C.prueba.A,+C.prueba.H);el.closest('tr').querySelector('.prueba').textContent=isNaN(v)?'—':fmt(v);
@@ -805,7 +1163,9 @@ $('#tipos').addEventListener('input',e=>{const el=e.target,ti=el.dataset.ti;if(t
   guardarCfg()});
 $('#tipos').addEventListener('click',e=>{const d=e.target.dataset,C=D.config;
   if(d.deltipo!=null){C.tipos.splice(+d.deltipo,1)}else if(d.delpi!=null){C.tipos[d.ti].piezas.splice(+d.delpi,1)}
-  else if(d.addpi!=null){C.tipos[d.addpi].piezas.push({perfil:C.perfiles[0]?.nombre||'',base:'A',desc:0,cant:1})}else return;
+  else if(d.addpi!=null){C.tipos[d.addpi].piezas.push({perfil:C.perfiles[0]?.nombre||'',base:'A',desc:0,cant:1})}
+  else if(d.delgi!=null){C.tipos[d.ti].vidrios.splice(+d.delgi,1)}
+  else if(d.addgi!=null){(C.tipos[d.addgi].vidrios??=[]).push({nombre:'Vidrio',ancho:'A-10',alto:'H-13',cant:1})}else return;
   guardarCfg();renderForm()});
 
 /* ---------- respaldo / importación ---------- */
@@ -815,8 +1175,9 @@ $('#copyJson').onclick=()=>{const t=$('#json');if(!t.value)t.value=JSON.stringif
 $('#importar').onclick=()=>{let d;try{d=JSON.parse($('#json').value)}catch(e){msg('El texto no es un respaldo válido.');return}
   if(d.config&&Array.isArray(d.obras)){ // respaldo de este sistema
     D.config=d.config;guardarCfg();if(Array.isArray(d.inventario)){D.inventario=d.inventario;guardarInv()}
-    d.obras.forEach(o=>{if(o.id===ID_PEND||o.pendientes)return;if(!D.obras.some(x=>x.id===o.id)){D.obras.push(o);guardarObra(o)}});
+    d.obras.forEach(o=>{if(o.id===ID_PEND||o.pendientes||o.id===ID_VID||o.especial)return;if(!D.obras.some(x=>x.id===o.id)){D.obras.push(o);guardarObra(o)}});
     if(d.pend&&Array.isArray(d.pend.piezas)){d.pend.piezas.forEach(x=>D.pend.piezas.push(x));guardarPend()}
+    if(d.vid){(d.vid.retazos||[]).forEach(x=>D.vid.retazos.push(x));(d.vid.piezas||[]).forEach(x=>D.vid.piezas.push(x));guardarVid()}
   }else if(d.perfiles&&d.tipos){ // calculadora anterior en Claude
     D.config={kerf:d.kerf??0.4,minUtil:d.minUtil??30,prueba:d.prueba||{A:150,H:120},perfiles:d.perfiles.map(p=>({nombre:p.nombre,tramo:+p.tramo||610,precio:+p.precio||0})),tipos:d.tipos.map(t=>({nombre:t.nombre,piezas:t.piezas}))};guardarCfg();
     if(Array.isArray(d.inventario)){D.inventario=d.inventario;guardarInv()}
@@ -826,10 +1187,10 @@ $('#importar').onclick=()=>{let d;try{d=JSON.parse($('#json').value)}catch(e){ms
 $('#salir').onclick=()=>{ls.del('clave');ls.del('url');location.reload()};
 
 /* ---------- navegación y arranque ---------- */
-function renderTodo(){renderObras();renderPend();renderInv();renderForm();if(!$('[data-view="resultado"]').hidden)renderRes()}
+function renderTodo(){renderObras();renderPend();renderInv();renderForm();if(!$('[data-view="resultado"]').hidden)renderRes();if(!$('[data-view="vidrio"]').hidden)renderVidrio()}
 function show(v){document.querySelectorAll('[data-view]').forEach(s=>s.hidden=s.dataset.view!==v);
   document.querySelectorAll('.tab').forEach(t=>t.setAttribute('aria-selected',t.dataset.v===v));
-  if(v==='resultado')renderRes();ls.set('tab',v)}
+  if(v==='resultado')renderRes();if(v==='vidrio')renderVidrio();ls.set('tab',v)}
 document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>show(t.dataset.v));
 $('#filtro').value=['pend','todas','cort'].includes(ls.get('filtro'))?ls.get('filtro'):'pend';
 
